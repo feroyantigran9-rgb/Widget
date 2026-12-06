@@ -1,0 +1,48 @@
+name: Build iOS Widget IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate --spec project.yml --project ScheduleWidget.xcodeproj
+
+      - name: Build unsigned app
+        run: |
+          xcodebuild \
+            -project ScheduleWidget.xcodeproj \
+            -scheme ScheduleWidget \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath DerivedData \
+            SYMROOT="$(pwd)/Build" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            build
+
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -R Build/Release-iphoneos/ScheduleWidget.app Payload/ScheduleWidget.app
+          zip -qry ScheduleWidget.ipa Payload
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: ScheduleWidget-IPA
+          path: ScheduleWidget.ipa
+          retention-days: 30
